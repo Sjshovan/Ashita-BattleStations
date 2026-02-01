@@ -1,5 +1,5 @@
 --[[
-Copyright © 2018, Sjshovan (Apogee)
+Copyright © 2018-2026, Sjshovan (LoTekkie)
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -17,7 +17,7 @@ modification, are permitted provided that the following conditions are met:
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
 ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
 WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL Sjshovan (Apogee) BE LIABLE FOR ANY
+DISCLAIMED. IN NO EVENT SHALL Sjshovan (LoTekkie) BE LIABLE FOR ANY
 DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
 (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
 LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
@@ -26,49 +26,48 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ]]
 
-packets = {
-    inbound = {
-        music_change = {
+packets = T{
+    inbound = T{
+        music_change = T{
             id = 0x05F
         },
-        zone_update = {
+        zone_update = T{
             id = 0x00A
         }
     },
-    outbound = {
-        action = {
+    outbound = T{
+        action = T{
             id = 0x1A,
-            categories = {
+            categories = T{
                 engage = 2,
                 disengage = 4
-                
              },
         }
     },
 }
 
-player = {
-    statuses = {
+player = T{
+    statuses = T{
         idle = 0x00,
         fighting = 0x01,
     },
-    buffs = {
+    buffs = T{
         reiveMark = 511
     }
 }
 
-colors = {
-    primary = 200,
-    secondary = 207,
-    info = 0,
-    warn = 140,
-    danger = 167,
-    success = 158
+colors = T{
+    primary = '\31\200%s\31\01',      -- Light blue
+    secondary = '\31\207%s\31\01',    -- White
+    info = '\31\01%s\31\01',          -- Default white
+    warn = '\31\140%s\31\01',         -- Yellow
+    danger = '\31\167%s\31\01',       -- Red
+    success = '\31\158%s\31\01'       -- Light green
 }
 
-music = {
-    songs = {
-        final_fantasy_xi = {
+music = T{
+    songs = T{
+        final_fantasy_xi = T{
             battle_theme = 101,
             battle_theme_2 = 103,
             battle_in_the_dungeon = 115,
@@ -76,7 +75,7 @@ music = {
             tough_battle = 125,            
             awakening = 119
         },
-        rise_of_the_zilart = {
+        rise_of_the_zilart = T{
             battle_theme_3 = 191,
             battle_in_the_dungeon_3 = 192,
             tough_battle_2 = 193,
@@ -84,7 +83,7 @@ music = {
             ealdnarche = 198,
             belief = 195
         },
-        chains_of_promathia = {
+        chains_of_promathia = T{
             onslaught = 219,
             depths_of_the_soul = 218,
             turmoil = 220,
@@ -92,7 +91,7 @@ music = {
             dusk_and_dawn = 224,
             a_realm_of_emptiness = 137    
         },
-        treasures_of_aht_urhgan = {
+        treasures_of_aht_urhgan = T{
             mercenaries_delight = 138,
             delve = 139,
             rapid_onslaught_assault = 144,
@@ -102,7 +101,7 @@ music = {
             iron_colossus = 186,
             ragnarok = 187
         },
-        wings_of_the_goddess = {
+        wings_of_the_goddess = T{
             clash_of_standards = 215,
             on_this_blade = 216,
             roar_of_the_battle_drums = 247,
@@ -112,13 +111,13 @@ music = {
             provenance_watcher = 55,
             goddess_divine = 46
         },
-        seekers_of_adoulin = {
+        seekers_of_adoulin = T{
             steel_sings_blades_dance = 57,
             breaking_ground = 64,
             buccaneers = 170,
             keepers_of_the_wild = 62
         },
-        add_ons = {
+        add_ons = T{
             echoes_of_creation = 47,
             luck_of_the_mog = 49,
             a_feast_for_ladies = 50,
@@ -126,13 +125,13 @@ music = {
             shinryu = 53,
             wail_of_the_void = 82
         },
-        others = {
+        others = T{
             silent = 9999,
-            normal = 09,
-            zone = 00
+            normal = -1,  -- Placeholder: will use zone's original battle music
+            zone = -2     -- Placeholder: will use zone's current day/night music
         },
     },
-    types = {
+    types = T{
         battle_solo = 2,
         battle_party = 3,
         idle_day = 0,
@@ -359,11 +358,11 @@ stations = {
         --(107) Others --
         
         ['107.1'] = {
-            callSign = 'No Music',
+            callSign = 'No Music (Silent)',
             song = music.songs.others.silent
         },
         ['107.2'] = {
-            callSign = 'Original Music',
+            callSign = 'Original Battle Music',
             song = music.songs.others.normal
         },
         ['107.3'] = {
@@ -373,10 +372,10 @@ stations = {
     }
 }
 
-return {
+return T{
     packets = packets,
     player = player,
     colors = colors,
-    music = music, 
-    stations = stations    
+    music = music,
+    stations = stations
 }

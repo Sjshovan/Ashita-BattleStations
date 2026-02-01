@@ -1,5 +1,5 @@
 --[[
-Copyright © 2018, Sjshovan (Apogee)
+Copyright © 2018-2026, Sjshovan (LoTekkie)
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -17,7 +17,7 @@ modification, are permitted provided that the following conditions are met:
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
 ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
 WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL Sjshovan (Apogee) BE LIABLE FOR ANY
+DISCLAIMED. IN NO EVENT SHALL Sjshovan (LoTekkie) BE LIABLE FOR ANY
 DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
 (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
 LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
@@ -28,50 +28,58 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 local colors = require("constants").colors
 
+function strColor(str, color)
+    return string.format(color, str)
+end
+
+function ucFirst(str)
+    return str:sub(1,1):upper() .. str:sub(2)
+end
+
 function buildHelpCommandEntry(command, description)
-    local entry_template = "%s %s %s %s"
-    local short_name = "bs":color(colors.primary)
-    local command = command:color(colors.secondary)
-    local sep = "=>":color(colors.primary)
-    local description = description:color(colors.info)
-    return entry_template:format(short_name, command, sep, description)
+    local short_name = strColor("bs", colors.primary)
+    local command = strColor(command, colors.secondary)
+    local sep = strColor("=>", colors.primary)
+    local description = strColor(description, colors.info)
+
+    return string.format("%s %s %s %s", short_name, command, sep, description)
 end
 
 function buildHelpTypeEntry(name, description)
-    local entry_template = "%s %s %s"
-    local name = name:color(colors.secondary)
-    local sep = "=>":color(colors.primary)
-    local description = description:color(colors.info)
-    return entry_template:format(name, sep, description)
+    local name = strColor(name, colors.secondary)
+    local sep = strColor("=>", colors.primary)
+    local description = strColor(description, colors.info)
+
+    return string.format("%s %s %s", name, sep, description)
 end
 
 function buildHelpRadioEntry(name, description)
-    local entry_template = "%s %s %s"
-    local name = name:color(colors.secondary)
-    local sep = "=>":color(colors.primary)
-    local description = description:color(colors.info)
-    return entry_template:format(name, sep, description)
+    local name = strColor(name, colors.secondary)
+    local sep = strColor("=>", colors.primary)
+    local description = strColor(description, colors.info)
+
+    return string.format("%s %s %s", name, sep, description)
 end
 
 function buildHelpStationEntry(frequency, callSign)
-    local entry_template = "  %s %s %s"
-    local frequency = frequency:color(colors.secondary)
-    local sep = "=>":color(colors.primary)
-    local callSign = callSign:color(colors.info)
-    return entry_template:format(frequency, sep, callSign)
+    local frequency = strColor(frequency, colors.secondary)
+    local sep = strColor("=>", colors.primary)
+    local callSign = strColor(callSign, colors.info)
+
+    return string.format("  %s %s %s", frequency, sep, callSign)
 end
 
 function buildHelpStationCategoryEntry(range, name)
-    local entry_template = "(%s) %s"
-    local range = range:color(colors.primary)
-    local name = name:color(colors.danger)
-    return entry_template:format(range, name)
+    local range = strColor(range, colors.primary)
+    local name = strColor(name, colors.danger)
+
+    return string.format("(%s) %s", range, name)
 end
 
 function buildHelpTitle(context)
-    local title_template = "%s Help: %s"
-    local context = context:color(colors.danger)
-    return title_template:color(colors.primary):format(_addon.name, context)
+    local context = strColor(context, colors.danger)
+
+    return string.format("%s Help: %s", strColor(addon.name, colors.primary), context)
 end
 
 function buildHelpSeperator(character, count)
@@ -79,11 +87,10 @@ function buildHelpSeperator(character, count)
     for i = 1, count do
         sep = sep .. character
     end
-    return sep:color(colors.warn)
+    return strColor(sep, colors.warn)
 end
 
 function buildCommandResponse(message, success)
-    local response_template = '%s: %s'
     local response_color = colors.success
     local response_type = 'Success'
 
@@ -91,31 +98,44 @@ function buildCommandResponse(message, success)
         response_type = 'Error'
         response_color = colors.danger
     end
-    return response_template:format(response_type:color(response_color), message)
+
+    return string.format("%s: %s",
+        strColor(response_type, response_color),
+        strColor(message, colors.info)
+    )
 end
 
 function buildWarningMessage(message)
-    local message_template = '%s: %s'
-    local response_type = 'Note'
-    return message_template:format(response_type:color(colors.warn), message)
+    local response_type = strColor('Note', colors.warn)
+    local message = strColor(message, colors.info)
+
+    return string.format('%s: %s', response_type, message)
 end
 
 function buildGetResponseMessage(radio, context, frequency, callSign)
-    local message_template = '%s %s currently set to %s (%s)'
-    radio = radio:color(colors.secondary)
-    frequency = tostring(frequency):color(colors.primary)
-    return message_template:format(radio, context, frequency, callSign)
+    local radio = strColor(radio, colors.secondary)
+    local frequency = strColor(tostring(frequency), colors.primary)
+    local callSign = strColor(callSign, colors.info)
+
+    return string.format('%s %s currently set to %s (%s)', radio, context, frequency, callSign)
 end
 
 function buildSetResponseMessage(radio, context, frequency, callSign)
-    local message_template = '%s %s updated to station %s (%s)'
-    radio = radio:color(colors.secondary)
-    frequency = tostring(frequency):color(colors.primary)
-    return message_template:format(radio, context, frequency, callSign)
+    local radio = strColor(radio, colors.secondary)
+    local frequency = strColor(tostring(frequency), colors.primary)
+    local callSign = strColor(callSign, colors.info)
+
+    return string.format('%s %s updated to station %s (%s)', radio, context, frequency, callSign)
 end
 
-function displayResponse(response, color)
-    color = color or colors.info
-    windower.add_to_chat(color, response)
-    windower.console.write(response:strip_colors())
+function buildTryResponseMessage(frequency, callSign)
+    local frequency = strColor(tostring(frequency), colors.primary)
+    local callSign = strColor(callSign, colors.info)
+
+    return string.format('trying station %s (%s)...', frequency, callSign)
+end
+
+function displayResponse(response, color_code)
+    color_code = color_code or colors.info
+    print(strColor(response, color_code))
 end

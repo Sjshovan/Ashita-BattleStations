@@ -1,5 +1,5 @@
 --[[
-Copyright © 2018, Sjshovan (Apogee)
+Copyright © 2018-2026, Sjshovan (LoTekkie)
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -17,7 +17,7 @@ modification, are permitted provided that the following conditions are met:
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
 ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
 WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL Sjshovan (Apogee) BE LIABLE FOR ANY
+DISCLAIMED. IN NO EVENT SHALL Sjshovan (LoTekkie) BE LIABLE FOR ANY
 DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
 (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
 LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
@@ -26,28 +26,28 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ]]
 
-_addon.name     = 'Battle Stations'
-_addon.description = 'Change or remove the default battle music.'
-_addon.author   = 'Sjshovan (Apogee) sjshovan@gmail.com'
-_addon.version  = '0.9.1'
-_addon.commands = {'battlestations', 'stations', 'bs'}
+addon.name      = 'battlestations';
+addon.author    = 'Sjshovan (LoTekkie) sjshovan@gmail.com';
+addon.version   = '0.9.2';
+addon.desc      = 'Change or remove the default battle music.';
+addon.link      = 'https://github.com/Sjshovan/Battle-Stations';
 
-local _logger = require('logger')
-local _config  = require('config')
-local _packets = require('packets')
+require('common');
+local chat = require('chat');
+local settings = require('settings');
 
-require('functions')
 require('constants')
 require('helpers')
 
-local defaults = {
-    stations = {
+local default_settings = T{
+    stations = T{
         solo = 107.3,
         party = 107.3
     }
-}
+};
 
-local settings = _config.load(defaults)
+local battlestations_settings = settings.load(default_settings);
+local needs_inject = false;
 
 local help = {
     commands = {
@@ -57,6 +57,7 @@ local help = {
         buildHelpCommandEntry('list [radios|stations] [category#]', 'Display the available radios and or stations.'),
         buildHelpCommandEntry('set <station> [radio]', 'Set radio(s) to the given station.'),
         buildHelpCommandEntry('get [radio]', 'Display currently set station on the given radio(s).'),
+        buildHelpCommandEntry('try <station>', 'Play the given stations music without making any changes.'),
         buildHelpCommandEntry('default [radio]', 'Set radio(s) to the default station (Current Zone Music).'),
         buildHelpCommandEntry('normal [radio]', 'Set radio(s) to the original game music.'),
         buildHelpCommandEntry('reload', 'Reload Battle Stations.'),
@@ -69,8 +70,8 @@ local help = {
         buildHelpSeperator('=', 25),
         buildHelpTitle('Radios'),
         buildHelpSeperator('=', 25),
-        buildHelpRadioEntry(stations.receivers.solo:ucfirst(), 'Plays Solo Battle Music'),
-        buildHelpRadioEntry(stations.receivers.party:ucfirst(), 'Plays Party Battle Music'),
+        buildHelpRadioEntry(ucFirst(stations.receivers.solo), 'Plays Solo Battle Music'),
+        buildHelpRadioEntry(ucFirst(stations.receivers.party), 'Plays Party Battle Music'),
         buildHelpSeperator('=', 25),
     },
     
@@ -78,10 +79,10 @@ local help = {
         buildHelpSeperator('=', 23),
         buildHelpTitle('About'),
         buildHelpSeperator('=', 23),
-        buildHelpTypeEntry('Name', _addon.name),
-        buildHelpTypeEntry('Description', _addon.description),
-        buildHelpTypeEntry('Author', _addon.author),
-        buildHelpTypeEntry('Version', _addon.version),
+        buildHelpTypeEntry('Name', addon.name),
+        buildHelpTypeEntry('Description', addon.desc),
+        buildHelpTypeEntry('Author', addon.author),
+        buildHelpTypeEntry('Version', addon.version),
         buildHelpSeperator('=', 23),
     },
     
@@ -150,8 +151,8 @@ end
 
 function displayFrequencies(range)
     for i=1, 9, 1 do
-        local frequency = range .. '.%s':format(tostring(i))
-        if frequencyValid(frequency) then 
+        local frequency = string.format('%s.%s', range, tostring(i))
+        if frequencyValid(frequency) then
             local frequencyObj = getFrequencyObjByValue(frequency)
             local response = buildHelpStationEntry(frequency, frequencyObj.callSign)
             displayResponse(response)
@@ -174,61 +175,61 @@ function displayCategories()
 end 
 
 function getStations()
-    return settings.stations
+    return battlestations_settings.stations
 end
 
 function setStation(radio, frequency)
     if radio == stations.receivers.solo then
-        settings.stations.solo = frequency
+        battlestations_settings.stations.solo = frequency
     elseif radio == stations.receivers.party then
-        settings.stations.party = frequency
+        battlestations_settings.stations.party = frequency
     else
-        settings.stations.solo = frequency
-        settings.stations.party = frequency
+        battlestations_settings.stations.solo = frequency
+        battlestations_settings.stations.party = frequency
     end
-        
-    settings:save()
+
+    settings.save();
 end
 
 function resolveCurrentStations()
     local current_stations = getStations()
     local radio = 'solo'
-    local frequency = tostring(defaults.stations.solo)
+    local frequency = tostring(default_settings.stations.solo)
     local message_template = '%s station found in settings was not valid and was set to the default %s (%s).'
-    
+
     if not frequencyValid(current_stations.solo) then
         current_stations.solo = frequency
         setStation(radio, frequency)
-        
+
         displayResponse(
             buildWarningMessage(
-                message_template:format(
-                    radio:ucfirst():color(colors.secondary),
-                    frequency:color(colors.primary), 
+                string.format(message_template,
+                    ucFirst(radio),
+                    frequency,
                     getFrequencyObjByValue(frequency).callSign
                 )
             )
         )
     end
-    
+
     if not frequencyValid(current_stations.party) then
         radio = 'party'
-        frequency = tostring(defaults.stations.party)
-        current_stations.party = party_default
-        
+        frequency = tostring(default_settings.stations.party)
+        current_stations.party = frequency
+
         setStation(radio, frequency)
-        
+
         displayResponse(
             buildWarningMessage(
-                message_template:format(
-                    radio:ucfirst():color(colors.secondary),
-                    frequency:color(colors.primary), 
+                string.format(message_template,
+                    ucFirst(radio),
+                    frequency,
                     getFrequencyObjByValue(frequency).callSign
                 )
             )
         )
     end
-    
+
     return current_stations
 end
 
@@ -236,18 +237,50 @@ function injectBattleMusic()
     local current_stations = resolveCurrentStations()
     local song = getFrequencyObjByValue(current_stations.solo).song
     local music_type = music.types.battle_solo
-    
-    if playerInParty() then 
+
+    if playerInParty() then
         music_type = music.types.battle_party
         song = getFrequencyObjByValue(current_stations.party).song
     end
-    
-    song = getConditionalSongTranslation(song)
-    
-    _packets.inject(_packets.new('incoming', packets.inbound.music_change.id, {
-        ['BGM Type'] = music_type,
-        ['Song ID'] = song
-    }))
+
+    local error_msg
+    song, error_msg = getConditionalSongTranslation(song)
+
+    -- If zone music isn't ready yet, silently skip injection
+    if song == nil then
+        return
+    end
+
+    -- Create packet structure for music change (0x05F)
+    local packet = struct.pack('bbbbHHH', 0x5F, 0x00, 0x00, 0x00, music_type, song, 0):totable();
+    AshitaCore:GetPacketManager():AddIncomingPacket(0x05F, packet);
+end
+
+function injectMusic(song_id, music_type)
+    -- Inject music immediately with specified type
+    -- If no type specified, detect current state
+    if music_type == nil then
+        local entity = GetPlayerEntity();
+        if entity and entity.Status == player.statuses.fighting then
+            -- In combat - use battle music type
+            if playerInParty() then
+                music_type = music.types.battle_party
+            else
+                music_type = music.types.battle_solo
+            end
+        else
+            -- Not in combat - use idle music based on time of day
+            if timeIsDaytime() then
+                music_type = music.types.idle_day
+            else
+                music_type = music.types.idle_night
+            end
+        end
+    end
+
+    -- Create and inject the music change packet
+    local packet = struct.pack('bbbbHHH', 0x5F, 0x00, 0x00, 0x00, music_type, song_id, 0):totable();
+    AshitaCore:GetPacketManager():AddIncomingPacket(0x05F, packet);
 end
 
 function getFrequencyObjByValue(frequency)
@@ -255,51 +288,124 @@ function getFrequencyObjByValue(frequency)
 end
 
 function getCurrentTime(formatted)
-    local timestamp = tostring(windower.ffxi.get_info().time)
-    local hours = (timestamp / 60):floor()
-    local minutes = timestamp % 60
-    if formatted then 
-        return "%s:%s":format(hours, minutes)
+    -- Get Vana'diel time using the time library
+    local timelib = require('ffxi.time');
+    local timestamp = timelib.get_game_time_raw();
+
+    -- Convert to minutes
+    local vana_minutes = timelib.get_game_minutes(timestamp);
+    local vana_hours = timelib.get_game_hours(timestamp);
+
+    -- Calculate total minutes from start of day
+    local total_minutes = (vana_hours * 60) + vana_minutes;
+
+    if formatted then
+        return string.format("%d:%02d", vana_hours, vana_minutes)
     end
-    return timestamp
+    return total_minutes
 end
 
-function getZoneBGMTable() 
-    local data = windower.packets.last_incoming(packets.inbound.zone_update.id)
-    local packet = _packets.parse('incoming', data)
-    return {
-        day = packet['Day Music'],
-        night = packet['Night Music'],
-        solo = packet['Solo Combat Music'],
-        party = packet['Party Combat Music']
-    }
+local zone_bgm_cache = T{
+    day = 0,
+    night = 0,
+    solo = 0,
+    party = 0
+};
+
+-- Memory pointer for zone BGM data
+local zone_bgm_ptr = nil;
+
+function initializeZoneBGMPointer()
+    -- Try to find the zone BGM data in memory
+    -- This signature should point to the zone music structure
+    zone_bgm_ptr = ashita.memory.find('FFXiMain.dll', 0, 'A1????????85C074??8B88', 0, 0);
+    if zone_bgm_ptr ~= 0 then
+        -- Read the pointer from the found address
+        zone_bgm_ptr = ashita.memory.read_uint32(zone_bgm_ptr + 1);
+        return true;
+    end
+    return false;
+end
+
+function readZoneBGMFromMemory()
+    if zone_bgm_ptr == nil or zone_bgm_ptr == 0 then
+        return false;
+    end
+
+    local base_ptr = ashita.memory.read_uint32(zone_bgm_ptr);
+    if base_ptr == 0 then
+        return false;
+    end
+
+    -- Read BGM IDs from memory offsets
+    zone_bgm_cache.day = ashita.memory.read_uint16(base_ptr + 0x10);
+    zone_bgm_cache.night = ashita.memory.read_uint16(base_ptr + 0x12);
+    zone_bgm_cache.solo = ashita.memory.read_uint16(base_ptr + 0x14);
+    zone_bgm_cache.party = ashita.memory.read_uint16(base_ptr + 0x16);
+
+    return (zone_bgm_cache.day ~= 0 or zone_bgm_cache.night ~= 0 or
+            zone_bgm_cache.solo ~= 0 or zone_bgm_cache.party ~= 0);
+end
+
+function getZoneBGMTable()
+    -- Try to read from memory first if available
+    if zone_bgm_ptr ~= nil and zone_bgm_ptr ~= 0 then
+        readZoneBGMFromMemory();
+    end
+    return zone_bgm_cache
 end
 
 function getConditionalSongTranslation(song)
     local zone_bgm_table = getZoneBGMTable()
-    if song == music.songs.others.zone then    
-        if timeIsDaytime() then
-            song = zone_bgm_table.day
-        else 
-            song = zone_bgm_table.night
-        end
-       
+
+    -- Handle "zone" placeholder - use current zone's day/night music
+    if song == music.songs.others.zone then
         if playerInReive() then
             song = music.songs.seekers_of_adoulin.breaking_ground
+        elseif timeIsDaytime() then
+            song = zone_bgm_table.day
+        else
+            song = zone_bgm_table.night
         end
-          
+
+        -- Check if cache is empty and return nil to indicate it needs initialization
+        if song == 0 or song == nil then
+            return nil, 'Zone BGM cache not initialized. Please zone once to populate.'
+        end
+
+    -- Handle "normal" placeholder - use zone's original battle music
     elseif song == music.songs.others.normal then
         if playerInParty() then
             song = zone_bgm_table.party
-        else 
+        else
             song = zone_bgm_table.solo
         end
+
+        -- Check if cache is empty and return nil to indicate it needs initialization
+        if song == 0 or song == nil then
+            return nil, 'Zone BGM cache not initialized. Please zone once to populate.'
+        end
     end
-    return song 
+
+    return song, nil
 end
 
 function getPlayerBuffs()
-    return T(windower.ffxi.get_player().buffs)
+    local player = AshitaCore:GetMemoryManager():GetPlayer();
+    if player == nil then
+        return T{};
+    end
+
+    -- GetBuffs() returns an array, convert to proper table
+    local buffs = T{};
+    local buff_array = player:GetBuffs();
+    for i = 1, 32 do
+        local buff_id = buff_array[i];
+        if buff_id and buff_id ~= 0 and buff_id ~= 255 then
+            table.insert(buffs, buff_id);
+        end
+    end
+    return buffs;
 end
 
 function timeIsDaytime()
@@ -308,11 +414,26 @@ function timeIsDaytime()
 end
 
 function playerIsFighting()
-    return windower.ffxi.get_player().status == player.statuses.fighting
+    local entity = GetPlayerEntity();
+    if entity == nil then
+        return false;
+    end
+    return entity.Status == player.statuses.fighting;
 end
 
-function playerInParty() 
-    return windower.ffxi.get_party().alliance_count > 1
+function playerInParty()
+    local party = AshitaCore:GetMemoryManager():GetParty();
+    if party == nil then
+        return false;
+    end
+
+    -- Check if any alliance member exists beyond slot 0 (self)
+    for i = 1, 17 do
+        if party:GetMemberIsActive(i) == 1 then
+            return true;
+        end
+    end
+    return false;
 end
 
 function playerInReive()
@@ -335,61 +456,105 @@ function listTypeValid(list_type)
     return help.lists[list_type] ~= nil
 end
 
-function handleInjectionNeeds() 
+function handleInjectionNeeds()
     if needs_inject then
         injectBattleMusic()
         needs_inject = false;
     end
 end
 
-windower.register_event('load', function () 
-    injectBattleMusic()
-end)
+--[[
+* event: load
+* desc : Event called when the addon is being loaded.
+--]]
+ashita.events.register('load', 'load_cb', function ()
+    -- Try to initialize memory pointer for direct BGM reading
+    if initializeZoneBGMPointer() then
+        if readZoneBGMFromMemory() then
+            print(string.format('[Battle Stations] Loaded. BGM cache initialized from memory: day=%d night=%d solo=%d party=%d',
+                zone_bgm_cache.day, zone_bgm_cache.night, zone_bgm_cache.solo, zone_bgm_cache.party));
+        else
+            print('[Battle Stations] Loaded. Zone BGM cache will populate on zone change.');
+        end
+    else
+        print('[Battle Stations] Loaded. Using packet-based BGM cache (will populate on zone change).');
+    end
+end);
 
-windower.register_event('unload', function() 
+--[[
+* event: unload
+* desc : Event called when the addon is being unloaded.
+--]]
+ashita.events.register('unload', 'unload_cb', function ()
     local music_type = music.types.battle_solo
     local zone_bgm_table = getZoneBGMTable()
     local song = zone_bgm_table.solo
-    
+
     if playerInParty() then
        music_type = music.types.battle_party
-       song = zone_bgm_table.solo
+       song = zone_bgm_table.party
     end
-                   
-    _packets.inject(_packets.new('incoming', packets.inbound.music_change.id, {
-        ['BGM Type'] = music_type,
-        ['Song ID'] = song,
-    }))
-end)
 
-windower.register_event('action', function(act)
-    if act.actor_id == windower.ffxi.get_player().id then
-        if act.category == 4 and act.recast == 225 and act.targets[1].actions[1].animation == 939 then
-            if not playerInParty() then
-                functions.loop(injectBattleMusic, 1, 5)          
-            end    
-        end
+    -- Restore original battle music
+    local packet = struct.pack('bbbbHHH', 0x5F, 0x00, 0x00, 0x00, music_type, song, 0):totable();
+    AshitaCore:GetPacketManager():AddIncomingPacket(0x05F, packet);
+end);
+
+--[[
+* event: packet_in
+* desc : Event called when the addon is processing incoming packets.
+--]]
+ashita.events.register('packet_in', 'packet_in_cb', function (e)
+    -- Zone update packet (0x00A) - cache BGM info
+    if e.id == packets.inbound.zone_update then
+        zone_bgm_cache.day = struct.unpack('H', e.data, 0x10);
+        zone_bgm_cache.night = struct.unpack('H', e.data, 0x12);
+        zone_bgm_cache.solo = struct.unpack('H', e.data, 0x14);
+        zone_bgm_cache.party = struct.unpack('H', e.data, 0x16);
     end
-end)
+end);
 
-windower.register_event('outgoing chunk', function(id, data)
-    if id == packets.outbound.action.id then
-        local packet = _packets.parse('outgoing', data)
-        if packet.Category == packets.outbound.action.categories.engage then
+--[[
+* event: packet_out
+* desc : Event called when the addon is processing outgoing packets.
+--]]
+ashita.events.register('packet_out', 'packet_out_cb', function (e)
+    if e.id == packets.outbound.action.id then
+        local packet = e.data:bytes();
+        local category = packet[0x0B];
+        if category == packets.outbound.action.categories.engage then
             injectBattleMusic()
         end
     end
-end) 
+end); 
 
-windower.register_event('addon command', function(command, ...)
+--[[
+* event: command
+* desc : Event called when the addon is processing a command.
+--]]
+ashita.events.register('command', 'command_cb', function (e)
+    -- Parse the command arguments..
+    local args = e.command:args();
+    if (#args == 0 or args[1] ~= '/battlestations' and args[1] ~= '/stations' and args[1] ~= '/bs') then
+        return;
+    end
+
+    -- Block all related commands..
+    e.blocked = true;
+
+    -- Get command
+    local command = args[2];
     if command then
         command = command:lower()
-    else 
+    else
         displayHelp(help.commands)
         return
     end
-  
-    local command_args = {...}
+
+    local command_args = {};
+    for i = 3, #args do
+        table.insert(command_args, args[i]);
+    end
     
     local respond = false
     local response_message = ''
@@ -491,7 +656,7 @@ windower.register_event('addon command', function(command, ...)
             
             if not individual then
                 response_message = buildGetResponseMessage(
-                    radio:ucfirst(), 
+                    ucFirst(radio), 
                     context, 
                     frequency, 
                     getFrequencyObjByValue(frequency).callSign
@@ -499,14 +664,14 @@ windower.register_event('addon command', function(command, ...)
    
             else
                 local solo_message = buildGetResponseMessage(
-                    stations.receivers.solo:ucfirst(), 
+                    ucFirst(stations.receivers.solo), 
                     context, 
                     frequency, 
                     getFrequencyObjByValue(frequency).callSign
                 )
                 
                 local party_message = buildGetResponseMessage(
-                   stations.receivers.party:ucfirst(), 
+                   ucFirst(stations.receivers.party), 
                    context, 
                    frequency2, 
                    getFrequencyObjByValue(frequency2).callSign
@@ -515,7 +680,37 @@ windower.register_event('addon command', function(command, ...)
                 response_message = solo_message..' and '..party_message..'.'
             end    
         end
+    elseif command == 'try' or command == 't' then
+        respond = true
 
+        local frequency = command_args[1]:lower()
+
+        if not frequencyValid(frequency) then
+            success = false
+            response_message = 'Frequency not recognized.'
+
+        else
+            -- Get the song for this frequency
+            local frequencyObj = getFrequencyObjByValue(frequency)
+            local song = frequencyObj.song
+
+            -- Apply conditional translations if needed
+            local error_msg
+            song, error_msg = getConditionalSongTranslation(song)
+
+            if song == nil then
+                success = false
+                response_message = error_msg
+            else
+                -- Inject the music immediately
+                injectMusic(song)
+
+                response_message = buildTryResponseMessage(
+                    frequency,
+                    frequencyObj.callSign
+                )..'.'
+            end
+        end
     elseif command == 'default' or command == 'd' then
         respond = true 
         
@@ -527,7 +722,7 @@ windower.register_event('addon command', function(command, ...)
         else 
             needs_inject = true
             
-            local frequency = defaults.stations.solo
+            local frequency = default_settings.stations.solo
             local context = 'radio'
             
             setStation(radio, tonumber(frequency))
@@ -575,8 +770,8 @@ windower.register_event('addon command', function(command, ...)
         end
         
     elseif command == 'reload' or command == 'r' then
-        windower.send_command('lua r battlestations')
-        
+        AshitaCore:GetChatManager():QueueCommand(1, '/addon reload battlestations');
+
     elseif command == 'about' or command == 'a' then
         displayHelp(help.about)
 
@@ -592,6 +787,6 @@ windower.register_event('addon command', function(command, ...)
             buildCommandResponse(response_message, success)
         )
     end
-    
+
     handleInjectionNeeds()
-end)  
+end);
